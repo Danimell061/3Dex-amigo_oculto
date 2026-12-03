@@ -23,7 +23,7 @@ function Gift({ large = false }: { large?: boolean }) {
 }
 function Brand() { return <a className="brand" href="/" aria-label="Amigo Oculto da Família, início"><span className="brand-icon">✳</span><span>amigo oculto<span className="brand-small">DA FAMÍLIA</span></span></a>; }
 function DateField({ value, onChange, id, disabled = false }: { value: string; onChange: (s: string) => void; id: string; disabled?: boolean }) {
-  return <input id={id} name="birthDate" type="text" inputMode="numeric" autoComplete="bday" placeholder="DD/MM/AAAA" maxLength={10} pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" title="Use o formato DD/MM/AAAA" required value={value} disabled={disabled} onChange={e => {
+  return <input id={id} name="birthDate" type="text" inputMode="numeric" autoComplete="off" placeholder="DD/MM/AAAA" maxLength={10} pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" title="Use o formato DD/MM/AAAA" required value={value} disabled={disabled} onChange={e => {
     const digits = e.target.value.replace(/\D/g, '').slice(0, 8);
     onChange(digits.length > 4 ? `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}` : digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits);
   }} />;
@@ -50,11 +50,11 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
     <section className="login-card" aria-labelledby="login-title">
       <span className="card-kicker">A SURPRESA COMEÇA AQUI</span>
       <h2 id="login-title">Quem está chegando?</h2>
-      <p>Entre com seu nome e sua data de nascimento para descobrir quem você tirou.</p>
+      <p>Entre com seu nome e sua data misteriosa para descobrir quem você tirou.</p>
       <form onSubmit={submit}>
         <label htmlFor="name">Seu nome</label>
         <input id="name" name="name" autoComplete="name" placeholder="Digite seu nome" required maxLength={100} value={name} onChange={e => setName(e.target.value)} disabled={busy} />
-        <label htmlFor="birth">Data de nascimento</label>
+        <label htmlFor="birth">Data misteriosa</label>
         <DateField id="birth" value={date} onChange={setDate} disabled={busy} />
         <span className="field-hint">Dia, mês e ano, como no cadastro da família.</span>
         {error && <p className="error" role="alert">{error}</p>}
@@ -94,7 +94,7 @@ function PersonRow({ person, saved, expired, remove }: { person: Person; saved: 
     finally { setBusy(false); }
   }}>
     <div className="person-name"><label htmlFor={`name-${person.id}`}>Nome</label><input id={`name-${person.id}`} value={name} onChange={e => setName(e.target.value)} required maxLength={100} disabled={busy}/></div>
-    <div><label htmlFor={`date-${person.id}`}>Nascimento {person.provisional && <span className="badge">Provisório</span>}</label><DateField id={`date-${person.id}`} value={date} onChange={setDate} disabled={busy}/></div>
+    <div><label htmlFor={`date-${person.id}`}>Data misteriosa {person.provisional && <span className="badge">Provisório</span>}</label><DateField id={`date-${person.id}`} value={date} onChange={setDate} disabled={busy}/></div>
     <div className="person-actions"><button className="secondary" disabled={busy || (name === person.name && date === person.birthDate)}>{busy ? 'Salvando…' : 'Salvar'}</button><button type="button" className="trash-button" aria-label={`Excluir ${person.name}`} title={`Excluir ${person.name}`} disabled={busy} onClick={remove}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>
     {feedback && <p className={error ? 'row-feedback error' : 'row-feedback success'} role={error ? 'alert' : 'status'}>{feedback}</p>}
   </form>;
@@ -106,7 +106,7 @@ function AddPerson({ saved, expired, hasDraw }: { saved: () => Promise<void>; ex
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
-  return <section className="add-person" aria-labelledby="add-person-title"><h3 id="add-person-title">Adicionar participante</h3><p>{hasDraw ? 'Quem for adicionado agora participará quando você realizar um novo sorteio.' : 'Preencha o nome e a data de nascimento para incluir mais alguém na família.'}</p>
+  return <section className="add-person" aria-labelledby="add-person-title"><h3 id="add-person-title">Adicionar participante</h3><p>{hasDraw ? 'Quem for adicionado agora participará quando você realizar um novo sorteio.' : 'Preencha o nome e a data misteriosa para incluir mais alguém na família.'}</p>
     <form className="add-person-form" aria-label="Cadastrar participante" onSubmit={async e => {
       e.preventDefault(); setBusy(true); setError(''); setFeedback('');
       try {
@@ -118,7 +118,7 @@ function AddPerson({ saved, expired, hasDraw }: { saved: () => Promise<void>; ex
       finally { setBusy(false); }
     }}>
       <div><label htmlFor="new-name">Nome do novo participante</label><input id="new-name" value={name} onChange={e => setName(e.target.value)} required maxLength={100} placeholder="Digite o nome" disabled={busy}/></div>
-      <div><label htmlFor="new-birth">Data de nascimento do novo participante</label><DateField id="new-birth" value={date} onChange={setDate} disabled={busy}/></div>
+      <div><label htmlFor="new-birth">Data misteriosa do novo participante</label><DateField id="new-birth" value={date} onChange={setDate} disabled={busy}/></div>
       <button className="secondary" disabled={busy}>{busy ? 'Adicionando…' : 'Adicionar participante'}</button>
     </form>
     {error && <p className="error" role="alert">{error}</p>}
