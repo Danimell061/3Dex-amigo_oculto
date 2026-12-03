@@ -15,16 +15,19 @@ test('PostgreSQL: schema isolado, sessão, sorteio, reinício e exclusão', { sk
   };
   try {
     const adminCookie = await auth('familia', options.adminBirthDate);
+    await instance.db.prepare('INSERT INTO draw_exclusions (giver_id, receiver_id) VALUES (?, ?)').run(1,2);
     const first = (await request(instance.app).post('/api/admin/draw').set(headers).set('Cookie',adminCookie).send({confirm:true}).expect(201)).body;
     const p = await auth('Pessoa01','14/03/1985');
     const before = (await request(instance.app).get('/api/me').set('Cookie',p).expect(200)).body;
     assert.notEqual(before.recipient,'Pessoa01');
+    assert.notEqual(before.recipient,'Pessoa22');
     await instance.db.close();
     instance = await createApp(options);
     const afterCookie = await auth('Pessoa01','14/03/1985');
     const after = (await request(instance.app).get('/api/me').set('Cookie',afterCookie).expect(200)).body;
     assert.equal(after.recipient,before.recipient);
     const newAdmin = await auth('familia',options.adminBirthDate);
+    assert.equal((await instance.db.prepare('SELECT COUNT(*) AS count FROM draw_exclusions').get())!.count,1);
     assert.equal((await instance.db.prepare('SELECT * FROM assignments').all()).length,3);
     await request(instance.app).post('/api/admin/draw').set(headers).set('Cookie',newAdmin).send({confirm:true,replace:true,expectedRevision:first.revision}).expect(200);
     await request(instance.app).delete('/api/admin/participants/1').set(headers).set('Cookie',newAdmin).send({confirm:true,expectedName:'Pessoa01'}).expect(200);

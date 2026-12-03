@@ -2,7 +2,8 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { openDatabase } from './database.js';
-import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { drawAssignments, ImpossibleDrawError } from './draw.js';
 const names = ['Pessoa01', 'Pessoa02', 'Pessoa03', 'Pessoa04', 'Pessoa05', 'Pessoa06', 'Pessoa07', 'Pessoa08', 'Pessoa09', 'Pessoa10', 'Pessoa11', 'Pessoa12', 'Pessoa13', 'Pessoa14', 'Pessoa15', 'Pessoa16', 'Pessoa17', 'Pessoa18', 'Pessoa19', 'Pessoa20', 'Pessoa21', 'Pessoa22', 'Pessoa23'];
 const placeholder = '2000-01-01';
 const cookieName = 'amigo_session';
@@ -74,6 +75,11 @@ export async function createApp(options: Options) {
     CREATE TABLE IF NOT EXISTS assignments (
       giver_id INTEGER PRIMARY KEY REFERENCES participants(id), receiver_id INTEGER NOT NULL UNIQUE REFERENCES participants(id),
       CHECK (giver_id != receiver_id)
+    );
+    CREATE TABLE IF NOT EXISTS draw_exclusions (
+      giver_id INTEGER NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
+      receiver_id INTEGER NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
+      PRIMARY KEY (giver_id, receiver_id), CHECK (giver_id != receiver_id)
     );
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('admin','participant')),
@@ -353,15 +359,13 @@ export async function createApp(options: Options) {
                 await db.exec('ROLLBACK');
                 return res.status(409).json({ error: 'São necessários ao menos dois participantes.' });
             }
-            let recipients: number[];
-            // Uniform Fisher–Yates, rejecting permutations with fixed points.
-            do {
-                recipients = [...people];
-                for (let i = recipients.length - 1; i > 0; i--) {
-                    const j = randomInt(i + 1);
-                    [recipients[i], recipients[j]] = [recipients[j], recipients[i]];
-                }
-            } while (people.some((id, i) => id === recipients[i]));
+            const exclusions = (await db.prepare('SELECT giver_id, receiver_id FROM draw_exclusions').all()).map(row=>[row.giver_id as number,row.receiver_id as number] as const);
+            let pairs: Map<number,number>;
+            try { pairs = drawAssignments(people,exclusions); }
+            catch(error) {
+                if(error instanceof ImpossibleDrawError) { await db.exec('ROLLBACK'); return res.status(409).json({error:error.message}); }
+                throw error;
+            }
             const createdAt = Date.now();
             const revision = (previous?.revision ?? 0) + 1;
             if (previous) {
@@ -374,8 +378,8 @@ export async function createApp(options: Options) {
                 await db.prepare('INSERT INTO draw (id, created_at, test_mode, revision) VALUES (1, ?, ?, ?)').run(createdAt, Number(hasProvisionalData), revision);
             }
             const insert = db.prepare('INSERT INTO assignments (giver_id, receiver_id) VALUES (?, ?)');
-            for (const [i, id] of people.entries())
-                await insert.run(id, recipients[i]);
+            for (const [id, receiver] of pairs)
+                await insert.run(id, receiver);
             await db.exec('COMMIT');
             res.status(previous ? 200 : 201).json({ createdAt, revision });
         }

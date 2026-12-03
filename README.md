@@ -43,6 +43,8 @@ Abra http://127.0.0.1:3001. O modo de produção precisa de `NODE_ENV=production
 - Quem participa consulta somente seu resultado. O painel administrativo não lista os pares.
 - Não há sorteio automático na instalação ou no deploy.
 
+Restrições direcionais ficam na tabela privada `draw_exclusions`, associadas aos IDs dos participantes. O algoritmo procura uma combinação completa válida, com ordem aleatória; não fica tentando indefinidamente quando as regras impedem uma solução. Se não houver combinação possível, a API responde 409 e preserva os resultados anteriores. Excluir um participante remove também suas restrições. Os nomes reais e a configuração familiar das regras não são publicados no GitHub.
+
 Refazer não desfaz o que alguém já leu: avise todos que o resultado mudou. As datas existentes são atualizadas pela configuração inicial apenas uma vez; reinícios preservam cadastros, exclusões e resultados. Uma lista vazia não é preenchida novamente com o seed.
 
 ## Hospedagem gratuita: Render + Neon
