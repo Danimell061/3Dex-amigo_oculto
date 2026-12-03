@@ -75,6 +75,8 @@ O Render gratuito adormece após 15 minutos sem tráfego e pode demorar cerca de
 
 Nunca publique `.env`, `.private`, banco SQLite, backups ou resultados. Um arquivo CSV privado contém a lista inicial; se o administrador mudar uma data no painel, atualize sua cópia privada correspondente.
 
+A data misteriosa do administrador pode ser futura, desde que seja uma data válida do calendário. Uma alteração administrativa privada pode guardar seu hash SHA-256 na chave `admin_date_hash` de `app_meta`, substituindo o valor inicial do ambiente. A data do administrador não aparece nas respostas da API.
+
 ## Testes
 
 ```powershell

@@ -10,12 +10,12 @@ const cookieName = 'amigo_session';
 const sessionDuration = 8 * 60 * 60 * 1000;
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
-function parseDate(value: unknown): string | null {
+function parseDate(value: unknown, allowFuture = false): string | null {
     if (typeof value !== 'string' || !/^\d{2}\/\d{2}\/\d{4}$/.test(value))
         return null;
     const [day, month, year] = value.split('/').map(Number);
     const date = new Date(Date.UTC(year, month - 1, day));
-    if (year < 1900 || date.getTime() > Date.now() || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day)
+    if (year < 1900 || (!allowFuture && date.getTime() > Date.now()) || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day)
         return null;
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
@@ -52,7 +52,7 @@ interface Options {
 }
 export async function createApp(options: Options) {
     const production = options.production ?? false;
-    const adminDate = parseDate(options.adminBirthDate ?? '01/01/2000');
+    const adminDate = parseDate(options.adminBirthDate ?? '01/01/2000', true);
     if (!adminDate)
         throw new Error('Data do administrador inválida.');
     if (options.participants) {
@@ -152,6 +152,11 @@ export async function createApp(options: Options) {
         await db.prepare('DELETE FROM sessions').run();
     }
     const app = express();
+    async function matchesAdminDate(date: string) {
+        const stored = await db.prepare("SELECT value FROM app_meta WHERE key = 'admin_date_hash'").get();
+        const expected = stored ? String(stored.value) : hash(adminDate!);
+        return /^[a-f0-9]{64}$/.test(expected) && timingSafeEqual(Buffer.from(hash(date)), Buffer.from(expected));
+    }
     if (options.trustProxy)
         app.set('trust proxy', 1);
     let requestTail = Promise.resolve();
@@ -210,8 +215,8 @@ export async function createApp(options: Options) {
     app.post('/api/login', loginLimiter, serialized(async (req, res) => {
         const { name, birthDate } = req.body ?? {};
         const normalized = typeof name === 'string' && name.length <= 100 ? normalize(name) : '';
-        const date = parseDate(birthDate);
-        const isAdmin = normalized === 'familia' && !!date && timingSafeEqual(Buffer.from(hash(date)), Buffer.from(hash(adminDate)));
+        const date = parseDate(birthDate, normalized === 'familia');
+        const isAdmin = normalized === 'familia' && !!date && await matchesAdminDate(date);
         const participant = normalized && date && !isAdmin ? await db.prepare('SELECT * FROM participants WHERE normalized_name = ? AND birth_date = ?').get(normalized, date) as Participant | undefined : undefined;
         if (!isAdmin && !participant)
             return res.status(401).json({ error: 'Nome ou data de nascimento incorretos.' });
@@ -253,7 +258,7 @@ export async function createApp(options: Options) {
             return res.status(400).json({ error: 'Informe nome válido e data no formato DD/MM/AAAA. O nome familia é reservado.' });
         if (production && date === placeholder)
             return res.status(409).json({ error: 'Datas provisórias são bloqueadas em produção.' });
-        if (uniqueDates && (date === adminDate || await db.prepare('SELECT id FROM participants WHERE birth_date = ?').get(date)))
+        if (uniqueDates && (await matchesAdminDate(date) || await db.prepare('SELECT id FROM participants WHERE birth_date = ?').get(date)))
             return res.status(409).json({ error: 'Essa data já está em uso. Escolha uma data distinta.' });
         await db.exec('BEGIN IMMEDIATE');
         try {
@@ -283,7 +288,7 @@ export async function createApp(options: Options) {
             return res.status(400).json({ error: 'Informe nome válido e data real no formato DD/MM/AAAA. O nome familia é reservado.' });
         if (production && date === placeholder)
             return res.status(409).json({ error: 'Datas provisórias são bloqueadas em produção.' });
-        if (uniqueDates && (date === adminDate || await db.prepare('SELECT id FROM participants WHERE birth_date = ? AND id != ?').get(date, id)))
+        if (uniqueDates && (await matchesAdminDate(date) || await db.prepare('SELECT id FROM participants WHERE birth_date = ? AND id != ?').get(date, id)))
             return res.status(409).json({ error: 'Essa data já está em uso. Escolha uma data distinta.' });
         const duplicate = await db.prepare('SELECT id FROM participants WHERE normalized_name = ? AND id != ?').get(normalize(name), id);
         if (duplicate)
